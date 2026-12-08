@@ -13,6 +13,10 @@ What it does:
   with a backoff, a new event retries at once; sequence numbers make a resent
   batch harmless. The queue and the counter survive a restart;
 * reports the mode of each alarm panel at start (`initial`, not an event);
+* reports the current state of each enabled entity at start and when the server
+  enables it (a snapshot: `from_state` == `to_state`, so the server takes it for
+  no alarm), at most once a minute per entity; an entity with no usable state
+  then gets it as soon as it has one;
 * sends a heartbeat so the server knows Home Assistant is alive.
 """
 
@@ -20,7 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from datetime import timedelta
 import hashlib
@@ -102,6 +106,7 @@ from .const import (
     RETRY_MIN,
     SAVE_DELAY,
     SKIP_STATES,
+    SNAPSHOT_INTERVAL,
     STORAGE_VERSION,
     VERSION,
 )
@@ -205,6 +210,11 @@ class ProstoCamBridge:
         # Relay commands of ProstoCAM (1.1.0), set up right after the bridge.
         self.commands: ProstoCamCommands | None = None
         self._last_heartbeat_try: float | None = None
+        # Snapshots (1.1.1): when each entity's state last went out as it is, which
+        # enabled entities still wait for one, and the timer of the waiting ones.
+        self._snapshot_at: dict[str, float] = {}
+        self._snapshot_owed: set[str] = set()
+        self._snapshot_unsub: CALLBACK_TYPE | None = None
         self._catalog_debouncer = Debouncer(
             hass,
             LOGGER,
@@ -288,6 +298,13 @@ class ProstoCamBridge:
         for state in self.hass.states.async_all(ALARM_DOMAIN):
             if self.matches(state) and state.state not in SKIP_STATES:
                 self._enqueue(state, None, initial=True)
+        # The current state of every enabled entity: the server may hold an old one
+        # (a door enabled while closed and never moved, a restart of HA). Those the
+        # reply to the catalog has just enabled went out already.
+        if self.enabled:
+            self._snapshot(
+                entity_id for entity_id in self.enabled if entity_id not in self._snapshot_at
+            )
         self._schedule_flush()
 
     async def async_stop(self) -> None:
@@ -296,7 +313,7 @@ class ProstoCamBridge:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
-        for name in ("_started_unsub", "_heartbeat_unsub", "_retry_unsub"):
+        for name in ("_started_unsub", "_heartbeat_unsub", "_retry_unsub", "_snapshot_unsub"):
             unsub = getattr(self, name)
             if unsub is not None:
                 unsub()
@@ -415,6 +432,15 @@ class ProstoCamBridge:
         ):
             # The battery is part of the catalog; the hash skips unchanged levels.
             self._catalog_debouncer.async_schedule_call()
+        if (
+            new_state.entity_id in self._snapshot_owed
+            and new_state.state not in SKIP_STATES
+            and (old_state is None or old_state.state in SKIP_STATES)
+        ):
+            # An enabled entity that had no usable state for its snapshot has one now
+            # (after a restart of HA many come up `unavailable` first).
+            self._snapshot((new_state.entity_id,))
+            return
         if not self.matches(new_state):
             return
         if old_state is None:
@@ -432,7 +458,62 @@ class ProstoCamBridge:
             self.enabled is None or new_state.entity_id not in self.enabled
         ):
             return
+        # A transition tells the server the state as well: no snapshot is owed any more.
+        self._snapshot_owed.discard(new_state.entity_id)
         self._enqueue(new_state, old_state)
+
+    @callback
+    def _snapshot(self, entity_ids: Iterable[str]) -> None:
+        """Queue the current state of enabled entities as it is (1.1.1).
+
+        Same path as a transition, with `from_state` == `to_state`: the server
+        never takes `X → X` for an alarm (`on → on` is not a transition into
+        `on`), it logs the line and keeps the state; a null `from_state` would make
+        it compare with its own, maybe old, state and could wake the cameras.
+        `/events` has no snapshot mark, so there is none. Alarm panels have their
+        own `initial`; `unavailable`/`unknown` is never sent: such an entity waits
+        until it has a state. At most once in SNAPSHOT_INTERVAL per entity, and
+        never into a full queue; the rest waits for a timer. The queue goes out in
+        batches of the server's `max_events_per_batch`.
+        """
+        if self._stopped:
+            return
+        now = self._clock()
+        wait: float | None = None
+        for entity_id in sorted(set(entity_ids)):
+            state = self.hass.states.get(entity_id)
+            if (
+                self.enabled is None
+                or entity_id not in self.enabled
+                or entity_id.startswith(f"{ALARM_DOMAIN}.")
+                or (state is not None and not self.matches(state, self.event_domains))
+            ):
+                self._snapshot_owed.discard(entity_id)
+                continue
+            self._snapshot_owed.add(entity_id)
+            if state is None or state.state in SKIP_STATES:
+                continue  # sent by `_async_state_changed` once it has a state
+            last = self._snapshot_at.get(entity_id)
+            if last is not None and now - last < SNAPSHOT_INTERVAL:
+                left = SNAPSHOT_INTERVAL - (now - last)
+                wait = left if wait is None else min(wait, left)
+                continue
+            if len(self.queue) >= MAX_QUEUE:
+                # A snapshot must not push a real event out of the queue.
+                wait = SNAPSHOT_INTERVAL if wait is None else min(wait, SNAPSHOT_INTERVAL)
+                continue
+            self._snapshot_owed.discard(entity_id)
+            self._snapshot_at[entity_id] = now
+            self._enqueue(state, state)
+        if wait is not None and self._snapshot_unsub is None:
+            self._snapshot_unsub = async_call_later(
+                self.hass, max(wait, 1.0), self._async_snapshot_retry
+            )
+
+    @callback
+    def _async_snapshot_retry(self, _now: Any) -> None:
+        self._snapshot_unsub = None
+        self._snapshot(set(self._snapshot_owed))
 
     def _enqueue(
         self, new_state: State, old_state: State | None, *, initial: bool = False
@@ -668,8 +749,12 @@ class ProstoCamBridge:
         if not isinstance(config, dict):
             return
         enabled = _str_list(config.get(KEY_ENABLED))
+        added: set[str] = set()
         if enabled is not None:
+            added = enabled - (self.enabled or set())
             self.enabled = enabled
+            # No longer enabled: nothing is owed (enabled again later — a new snapshot).
+            self._snapshot_owed &= enabled
         catalog_domains = _str_list(config.get(KEY_CATALOG_DOMAINS))
         if catalog_domains is not None:
             self.catalog_domains = catalog_domains
@@ -722,6 +807,11 @@ class ProstoCamBridge:
             self.heartbeat_interval = interval
             if self._heartbeat_unsub is not None:
                 self._reschedule_heartbeat()
+        if added and self._hass_started:
+            # Enabled in the web account just now: the server knows only the state of
+            # the last transition, maybe weeks old (a closed door, 08.12). Last, so the
+            # domains of this very reply apply.
+            self._snapshot(added)
 
     def _handle_error(self, err: ProstoCamError) -> bool:
         """Record an error; True when the request should be retried later."""
@@ -887,6 +977,7 @@ class ProstoCamBridge:
                 for item in list(self.queue)[:5]
             ],
             "enabled_entities": sorted(self.enabled) if self.enabled is not None else None,
+            "snapshot_owed": sorted(self._snapshot_owed),
             "catalog_domains": sorted(self.catalog_domains)
             if self.catalog_domains is not None
             else None,

@@ -9,7 +9,7 @@ DOMAIN: Final = "prostocam"
 LOGGER = logging.getLogger(__package__)
 
 # Keep in sync with manifest.json.
-VERSION: Final = "1.1.0"
+VERSION: Final = "1.1.1"
 
 DEFAULT_SERVER: Final = "https://my.prostocam.fyi"
 # Former addresses of the same server: saved connections move to DEFAULT_SERVER (entry 1.2).
@@ -145,6 +145,9 @@ MAX_QUEUED_S: Final = 86400
 STORAGE_VERSION: Final = 1
 SAVE_DELAY: Final = 10  # seconds
 MAX_USER_LENGTH: Final = 16
+# 1.1.1: the current state of an enabled entity goes out at start and when the server
+# enables it (a snapshot, from_state == to_state), at most once in this time per entity.
+SNAPSHOT_INTERVAL: Final = 60  # seconds
 
 # ---------------------------------------------------------------- protocol 2
 # Cameras of ProstoCAM in Home Assistant (contract §8–§9).

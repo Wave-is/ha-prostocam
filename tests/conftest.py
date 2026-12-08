@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Callable, Iterable
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
 import pytest
@@ -12,6 +13,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
+from custom_components.prostocam.bridge import ProstoCamBridge
 from custom_components.prostocam.const import (
     API_PREFIX,
     CONF_INTEGRATION_ID,
@@ -42,6 +44,25 @@ def no_deprecated_calls(caplog: pytest.LogCaptureFixture) -> Iterable[None]:
         if "custom integration 'prostocam'" in record.getMessage()
     ]
     assert not reports, reports
+
+
+@pytest.fixture
+def snapshots() -> None:
+    """Opt in: the bridge sends snapshots of enabled entities (1.1.1, tests/test_snapshot.py)."""
+    return
+
+
+@pytest.fixture(autouse=True)
+def no_snapshots(request: pytest.FixtureRequest) -> Iterable[None]:
+    """Tests written before 1.1.1 count transitions only: snapshots are off there.
+
+    A test that asks for the `snapshots` fixture gets the real bridge.
+    """
+    if "snapshots" in request.fixturenames:
+        yield
+        return
+    with patch.object(ProstoCamBridge, "_snapshot", lambda self, entity_ids: None):
+        yield
 
 
 @pytest.fixture(autouse=True)

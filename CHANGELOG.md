@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1
+
+- ProstoCAM learns the current state of your sensors, not only their changes (UA: «ProstoCAM знає поточний стан
+  датчика, а не лише його зміни»; RU: «ProstoCAM знает текущее состояние датчика, а не только его изменения»; BG:
+  «ProstoCAM знае текущото състояние на датчика, а не само промените му»). A door enabled in the web account while it
+  was closed, and never moved since, stayed "open" there for weeks.
+- At start of Home Assistant (and of the integration) and whenever the server enables an entity, its current state
+  goes out the same way as a change, with `from_state` equal to `to_state`: the server logs it and never takes it for
+  an alarm. Alarm panels keep their `initial`. `unavailable`/`unknown` is not sent: the state goes out as soon as the
+  entity has one.
+- At most once a minute per entity, never into a full queue, in the batches the server allows. Diagnostics:
+  `snapshot_owed`.
+
 ## 1.1.0
 
 - ProstoCAM can open doors and gates through your relays in Home Assistant (UA: «ProstoCAM може відчиняти
