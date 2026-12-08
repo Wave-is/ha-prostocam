@@ -439,6 +439,9 @@ class ProstoCamBridge:
         ):
             # An enabled entity that had no usable state for its snapshot has one now
             # (after a restart of HA many come up `unavailable` first).
+            if old_state is None and self._hass_started and self.matches(new_state):
+                # It appears only now: the catalog of the start did not hold it.
+                self._catalog_debouncer.async_schedule_call()
             self._snapshot((new_state.entity_id,))
             return
         if not self.matches(new_state):

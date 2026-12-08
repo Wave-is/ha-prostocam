@@ -15,12 +15,12 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.prostocam.const import MAX_QUEUE, SNAPSHOT_INTERVAL
+from custom_components.prostocam.const import CATALOG_COOLDOWN, MAX_QUEUE, SNAPSHOT_INTERVAL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .conftest import sent_alarms, sent_events, server_config
+from .conftest import calls_to, sent_alarms, sent_events, server_config
 
 DOOR = "binary_sensor.front_door"
 MOTION = "binary_sensor.hall_motion"
@@ -149,6 +149,11 @@ async def test_no_state_waits_until_there_is_one(
     await hass.async_block_till_done()
     assert _sent(aioclient_mock) == [(DOOR, "on", "on"), (MOTION, "off", "off")]
     assert bridge.diagnostics()["snapshot_owed"] == []
+    # The entity that appeared only now gets into the catalog as well.
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=CATALOG_COOLDOWN + 1))
+    await hass.async_block_till_done()
+    catalog = calls_to(aioclient_mock, "entities")[-1][2]["entities"]
+    assert MOTION in [item["entity_id"] for item in catalog]
 
     # Nothing is owed any more: the next change is a plain transition.
     _door(hass, "off")
