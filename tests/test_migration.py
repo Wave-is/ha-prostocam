@@ -62,7 +62,7 @@ async def test_old_server_moves_to_fyi(hass: HomeAssistant, server: str) -> None
     assert entry.data[CONF_SERVER] == "https://my.prostocam.fyi"
     assert entry.data[CONF_TOKEN] == TOKEN
     assert entry.data[CONF_INTEGRATION_ID] == "42"
-    assert (entry.version, entry.minor_version) == (1, 2)
+    assert (entry.version, entry.minor_version) == (1, 3)
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ async def test_other_server_is_kept(hass: HomeAssistant, server: str) -> None:
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data[CONF_SERVER] == server
     assert entry.data[CONF_TOKEN] == TOKEN
-    assert (entry.version, entry.minor_version) == (1, 2)
+    assert (entry.version, entry.minor_version) == (1, 3)
 
 
 async def test_migration_twice_is_safe(hass: HomeAssistant) -> None:
@@ -98,7 +98,7 @@ async def test_migration_twice_is_safe(hass: HomeAssistant) -> None:
 
     assert await async_migrate_entry(hass, entry)
     assert dict(entry.data) == first
-    assert (entry.version, entry.minor_version) == (1, 2)
+    assert (entry.version, entry.minor_version) == (1, 3)
 
 
 async def test_current_entry_is_not_rewritten(hass: HomeAssistant) -> None:

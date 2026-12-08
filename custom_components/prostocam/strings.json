@@ -65,7 +65,7 @@
           "arming_sync_entity": "Home Assistant alarm panel"
         },
         "data_description": {
-          "domains": "Alarm panels report arming and disarming.",
+          "domains": "Alarm panels report arming and disarming. ProstoCAM may open a door or a gate only through the switches, locks, covers and buttons chosen here.",
           "device_classes": "Binary sensors of other classes (battery, connectivity and so on) are never sent.",
           "arming_sync": "Off by default. When on, arming or disarming ProstoCAM changes the chosen panel and the other way round. Needs the \"arming\" access in the ProstoCAM web account.",
           "arming_sync_entity": "The panel that follows ProstoCAM (not the ProstoCAM panel itself)."
@@ -83,7 +83,12 @@
       "options": {
         "binary_sensor": "Binary sensors (doors, motion, leaks, smoke)",
         "alarm_control_panel": "Alarm panels",
-        "siren": "Sirens"
+        "siren": "Sirens",
+        "switch": "Switches and relays",
+        "lock": "Locks",
+        "cover": "Covers, gates and garage doors",
+        "button": "Buttons",
+        "input_boolean": "Toggles (input_boolean)"
       }
     },
     "device_classes": {

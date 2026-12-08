@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0
+
+- ProstoCAM can open doors and gates through your relays in Home Assistant (UA: «ProstoCAM може відчиняти
+  двері/ворота через ваші реле HA»; RU: «ProstoCAM может открывать двери/ворота через ваши реле HA»; BG: «ProstoCAM може
+  да отваря врати/порти чрез вашите релета в HA»). Example: the camera at the door recognises a face of the family and
+  pulses the relay of the porch.
+- New entity types in the options: switches, locks, covers, buttons and input booleans. Switches and locks are on by
+  default; a saved choice of 1.0.x gets them added on update (config entry 1.2 → 1.3), nothing is removed.
+- The command comes down the event channel the integration already keeps (`device.command`); ProstoCAM still never
+  connects to Home Assistant. It runs only for an entity you chose, before its `expires_at` (2 s of tolerance), once per
+  id (ids are remembered 15 minutes, a reconnect never opens twice); an unknown action is refused. `pulse` of a switch
+  turns it on, waits 1–30 s and turns it off — the off runs after an error and on unload too.
+- The result goes up to `/v2/smart-home/ha/command-result` (`done`, `refused`, `failed`, `expired`,
+  `unknown_entity`, `duplicate`), retried twice on a network error.
+- One info line of the log per command (id, entity, outcome); diagnostics list the last 20 commands. No token anywhere.
+
 ## 1.0.3
 
 - The default server is `https://my.prostocam.fyi`: ProstoCAM left the name `new.prosto.cam`.

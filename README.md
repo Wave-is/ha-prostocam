@@ -39,7 +39,7 @@
 датчики і прив'язки камер залишаться.
 
 **Параметри** інтеграції (Налаштування → Пристрої та служби → ProstoCAM → Налаштувати): які типи сутностей і які класи
-бінарних датчиків показувати в кабінеті. За замовчуванням — охоронні бінарні датчики, охоронні панелі й сирени.
+бінарних датчиків показувати в кабінеті. За замовчуванням — охоронні бінарні датчики, охоронні панелі, сирени, вимикачі й замки.
 
 ### Що надсилається, а що — ні
 
@@ -55,8 +55,22 @@
 перезапуск Home Assistant. Кожна подія каже серверу, скільки чекала: запізніла подія лише пишеться в журнал і не будить камери.
 
 Не надсилається: інші сутності й атрибути, історія, камери і зображення Home Assistant, координати, користувачі, паролі
-й токени Home Assistant. ProstoCAM не може нічого вмикати чи змінювати у вашому Home Assistant — крім охоронної панелі, яку ви самі вибрали для
-синхронізації з охороною ProstoCAM (з 0.3, за замовчуванням вимкнено).
+й токени Home Assistant. ProstoCAM може змінювати у вашому Home Assistant лише те, що ви самі вибрали: охоронну панель для
+синхронізації з охороною ProstoCAM (з 0.3, за замовчуванням вимкнено) і реле, замки, ворота та кнопки з параметрів (з 1.1).
+
+### ProstoCAM відчиняє двері й ворота через ваші реле (з 1.1)
+
+ProstoCAM може відчиняти двері/ворота через ваші реле HA: наприклад, камера біля дверей упізнала обличчя когось із родини —
+і реле «Веранда» вмикається на 2 секунди. Сервер ProstoCAM і далі не заходить у ваш Home Assistant: команда приходить тим
+самим каналом подій, який інтеграція вже тримає, а результат іде назад на сервер.
+
+- У параметрах інтеграції з'явилися типи «Вимикачі та реле», «Замки», «Штори, ворота й гаражні двері», «Кнопки» і
+  «Перемикачі». Вимикачі й замки увімкнені за замовчуванням (і додаються до вже збереженого вибору під час оновлення).
+- Виконується лише сутність, яку ви вибрали, лише до терміну команди і лише один раз (повтор тієї ж команди після
+  перепідключення не відчинить удруге). Невідома дія — відмова.
+- «Імпульс» вимикача: увімкнути → почекати 1–30 с → вимкнути; вимкнення виконується і після помилки, і під час вимкнення
+  інтеграції.
+- Кожна команда — один рядок у журналі Home Assistant; останні 20 команд — у діагностиці.
 
 Токен підключення зберігається в Home Assistant і не потрапляє в діагностику.
 
@@ -236,7 +250,7 @@ If the connection is reset in the web account (for example with Reconnect), Home
 camera links stay.
 
 **Options** (Settings → Devices & services → ProstoCAM → Configure): which entity types and binary sensor classes are listed in
-the web account. By default: security binary sensors, alarm panels and sirens.
+the web account. By default: security binary sensors, alarm panels, sirens, switches and locks.
 
 ### What is sent and what is not
 
@@ -250,8 +264,21 @@ Sent:
 - a **heartbeat** every minute: Home Assistant and integration versions.
 
 Not sent: any other entity or attribute, history, Home Assistant cameras and images, locations, users, passwords and tokens
-of Home Assistant. ProstoCAM can not switch or change anything in your Home Assistant — except the alarm panel you chose
-yourself to sync with the ProstoCAM arming (since 0.3, off by default).
+of Home Assistant. ProstoCAM can change in your Home Assistant only what you chose yourself: the alarm panel to sync with
+the ProstoCAM arming (since 0.3, off by default) and the relays, locks, covers and buttons of the options (since 1.1).
+
+### ProstoCAM opens doors and gates through your relays (since 1.1)
+
+ProstoCAM can open doors and gates through your relays in Home Assistant: for example, the camera at the door recognises a
+face of the family and the relay of the porch turns on for 2 seconds. The ProstoCAM server still never connects to your
+Home Assistant: the command comes down the event channel the integration already keeps, the result goes back up.
+
+- The options have new entity types: switches and relays, locks, covers (gates, garage doors), buttons and input booleans.
+  Switches and locks are on by default (and are added to a saved choice on update).
+- Only an entity you chose is run, only before the command expires and only once (the same command after a reconnect does
+  not open twice). An unknown action is refused.
+- A pulse of a switch: on → wait 1–30 s → off; the off runs after an error and when the integration is unloaded too.
+- One line in the Home Assistant log per command; the last 20 commands are in diagnostics.
 
 The connection token is stored in Home Assistant and is redacted from diagnostics.
 

@@ -9,7 +9,7 @@ DOMAIN: Final = "prostocam"
 LOGGER = logging.getLogger(__package__)
 
 # Keep in sync with manifest.json.
-VERSION: Final = "1.0.3"
+VERSION: Final = "1.1.0"
 
 DEFAULT_SERVER: Final = "https://my.prostocam.fyi"
 # Former addresses of the same server: saved connections move to DEFAULT_SERVER (entry 1.2).
@@ -61,8 +61,20 @@ CONF_DOMAINS: Final = "domains"
 CONF_DEVICE_CLASSES: Final = "device_classes"
 
 ALARM_DOMAIN: Final = "alarm_control_panel"
-SUPPORTED_DOMAINS: Final = ["binary_sensor", ALARM_DOMAIN, "siren"]
-DEFAULT_DOMAINS: Final = ["binary_sensor", ALARM_DOMAIN, "siren"]
+SUPPORTED_DOMAINS: Final = [
+    "binary_sensor",
+    ALARM_DOMAIN,
+    "siren",
+    # 1.1.0: relays ProstoCAM may switch (contract 2124/2125).
+    "switch",
+    "lock",
+    "cover",
+    "button",
+    "input_boolean",
+]
+DEFAULT_DOMAINS: Final = ["binary_sensor", ALARM_DOMAIN, "siren", "switch", "lock"]
+# Saved options of 1.0.x get these added on update (config entry 1.3); nothing is removed.
+DOMAINS_ADDED_IN_1_3: Final = ("switch", "lock")
 
 # Binary sensor device classes that matter for security; others are never sent.
 SUPPORTED_DEVICE_CLASSES: Final = [
@@ -279,3 +291,39 @@ PLATFORMS: Final = [
     "select",
     "sensor",
 ]
+
+# ---------------------------------------------------------------- relay commands
+# ProstoCAM opens a door or a gate through a relay of Home Assistant (contract 2124/2125).
+# The command comes down the event channel (`device.command`), the result goes up.
+PATH_COMMAND_RESULT: Final = "/command-result"
+EVENT_DEVICE_COMMAND: Final = "device.command"
+# Domain → action of the command → service of Home Assistant; None = pulse (on, wait, off).
+# Anything not listed here is refused.
+COMMAND_ACTIONS: Final[dict[str, dict[str, str | None]]] = {
+    "switch": {"pulse": None, "turn_on": "turn_on", "turn_off": "turn_off"},
+    "input_boolean": {"pulse": None, "turn_on": "turn_on", "turn_off": "turn_off"},
+    "lock": {"pulse": "unlock", "unlock": "unlock"},
+    "cover": {"pulse": "open_cover", "open": "open_cover"},
+    "button": {"pulse": "press", "press": "press"},
+}
+COMMAND_OUTCOMES: Final = (
+    "done",
+    "refused",
+    "failed",
+    "expired",
+    "unknown_entity",
+    "duplicate",
+)
+COMMAND_SERVICE_TIMEOUT: Final = 5  # seconds for one service call
+COMMAND_EXPIRY_GRACE: Final = 2  # seconds the clocks of HA and the server may differ
+COMMAND_ID_MEMORY: Final = 900  # seconds an executed id is remembered (contract: ≥ 10 min)
+COMMAND_ID_MAX: Final = 2000  # ids remembered at most
+COMMAND_RESULT_RETRIES: Final = 2  # more tries of the result after a network error
+COMMAND_RESULT_RETRY_DELAY: Final = 1  # seconds between them
+COMMAND_HISTORY: Final = 20  # commands kept for diagnostics
+PULSE_MIN: Final = 1  # seconds
+PULSE_MAX: Final = 30  # seconds
+PULSE_DEFAULT: Final = 1  # seconds when the command names none
+COMMAND_DETAIL_MAX: Final = 120  # characters
+# hass.data key of the remembered ids and the history, by config entry (they outlive a reload).
+DATA_COMMANDS: Final = f"{DOMAIN}_commands"

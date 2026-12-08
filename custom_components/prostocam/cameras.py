@@ -72,6 +72,7 @@ from .const import (
     ERROR_WEBRTC_FAILED,
     ERROR_WEBRTC_UNAVAILABLE,
     EVENT_ALARM,
+    EVENT_DEVICE_COMMAND,
     EVENT_TYPE_OF_CLASS,
     FRAME_CACHE_SIZE,
     FRAME_RETRY,
@@ -948,6 +949,9 @@ class ProstoCamCameras:
         elif event.event == "arming.changed":
             if self.control is not None:
                 self.control.handle_arming_changed(data.get("arming"))
+        elif event.event == EVENT_DEVICE_COMMAND:
+            if self.bridge.commands is not None:
+                self.bridge.commands.handle_command(data)
         elif event.event == "camera.status":
             self._handle_status(data.get("camera"))
         elif event.event.startswith("incident."):

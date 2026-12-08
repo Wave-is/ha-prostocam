@@ -110,6 +110,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
     from .cameras import ProstoCamCameras
+    from .commands import ProstoCamCommands
 
 
 def _battery_level(value: Any) -> int | None:
@@ -201,6 +202,8 @@ class ProstoCamBridge:
         self._config_listeners: list[Callable[[], None]] = []
         # Cameras of ProstoCAM in Home Assistant (set up after the bridge).
         self.cameras: ProstoCamCameras | None = None
+        # Relay commands of ProstoCAM (1.1.0), set up right after the bridge.
+        self.commands: ProstoCamCommands | None = None
         self._last_heartbeat_try: float | None = None
         self._catalog_debouncer = Debouncer(
             hass,
@@ -236,6 +239,11 @@ class ProstoCamBridge:
         if state.domain == "binary_sensor":
             return state.attributes.get("device_class") in self.device_classes
         return True
+
+    def in_catalog(self, entity_id: str) -> bool:
+        """Whether an entity is in the catalog now (chosen by the subscriber, taken by the server)."""
+        state = self.hass.states.get(entity_id)
+        return state is not None and self.matches(state, self.catalog_domains)
 
     # -------------------------------------------------------------- life cycle
 

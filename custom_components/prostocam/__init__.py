@@ -15,10 +15,13 @@ from .api import ProstoCamAuthError, ProstoCamClient
 from .archive import AskArchiveIntentHandler, ProstoCamArchive
 from .bridge import ProstoCamBridge
 from .cameras import ProstoCamCameras
+from .commands import ProstoCamCommands
 from .const import (
+    CONF_DOMAINS,
     CONF_SERVER,
     CONF_TOKEN,
     DEFAULT_SERVER,
+    DOMAINS_ADDED_IN_1_3,
     DOMAIN,
     LOGGER,
     PLATFORMS,
@@ -55,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProstoCamConfigEntry) ->
     except ProstoCamAuthError as err:
         await bridge.async_stop()
         raise ConfigEntryAuthFailed("ProstoCAM rejected the token") from err
+    bridge.commands = ProstoCamCommands(hass, entry, client, bridge)
     cameras = ProstoCamCameras(hass, entry, client, bridge)
     bridge.cameras = cameras
     control = ProstoCamControl(hass, entry, client, bridge, cameras)
@@ -105,6 +109,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             LOGGER.info("ProstoCAM moved to %s: the saved server address is updated", server)
             data[CONF_SERVER] = server
         hass.config_entries.async_update_entry(entry, data=data, minor_version=2)
+    if entry.minor_version < 3:
+        # 1.1.0: relays ProstoCAM may switch. Saved domains get switch and lock, nothing is
+        # removed; an entry without saved domains takes the new defaults by itself.
+        options = dict(entry.options)
+        domains = options.get(CONF_DOMAINS)
+        if isinstance(domains, list):
+            options[CONF_DOMAINS] = domains + [
+                domain for domain in DOMAINS_ADDED_IN_1_3 if domain not in domains
+            ]
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
     return True
 
 
@@ -123,6 +137,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ProstoCamConfigEntry) -
         if cameras.archive is not None:
             await cameras.archive.async_stop()
         await cameras.async_stop()
+    if bridge.commands is not None:
+        await bridge.commands.async_stop()
     await bridge.async_stop()
     return True
 

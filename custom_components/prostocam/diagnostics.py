@@ -43,4 +43,8 @@ async def async_get_config_entry_diagnostics(
         "cameras": async_redact_data(bridge.cameras.diagnostics(), CAMERA_REDACT)
         if bridge is not None and bridge.cameras is not None
         else None,
+        # Relay commands of ProstoCAM (1.1.0): the last 20, no secrets inside.
+        "commands": async_redact_data(bridge.commands.diagnostics(), TO_REDACT)
+        if bridge is not None and bridge.commands is not None
+        else None,
     }
