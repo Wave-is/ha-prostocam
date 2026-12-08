@@ -55,8 +55,9 @@
 перезапуск Home Assistant. Кожна подія каже серверу, скільки чекала: запізніла подія лише пишеться в журнал і не будить камери.
 
 Не надсилається: інші сутності й атрибути, історія, камери і зображення Home Assistant, координати, користувачі, паролі
-й токени Home Assistant. ProstoCAM може змінювати у вашому Home Assistant лише те, що ви самі вибрали: охоронну панель для
-синхронізації з охороною ProstoCAM (з 0.3, за замовчуванням вимкнено) і реле, замки, ворота та кнопки з параметрів (з 1.1).
+й токени Home Assistant. ProstoCAM може змінювати у вашому Home Assistant лише охоронну панель, яку ви самі вибрали для
+синхронізації з охороною ProstoCAM (з 0.3, за замовчуванням вимкнено), і сутності типів, позначених у параметрах (з 1.1):
+вимикачі й замки позначені за замовчуванням, зняти позначку можна в параметрах.
 
 ### ProstoCAM відчиняє двері й ворота через ваші реле (з 1.1)
 
@@ -66,7 +67,7 @@ ProstoCAM може відчиняти двері/ворота через ваш�
 
 - У параметрах інтеграції з'явилися типи «Вимикачі та реле», «Замки», «Штори, ворота й гаражні двері», «Кнопки» і
   «Перемикачі». Вимикачі й замки увімкнені за замовчуванням (і додаються до вже збереженого вибору під час оновлення).
-- Виконується лише сутність, яку ви вибрали, лише до терміну команди і лише один раз (повтор тієї ж команди після
+- Виконується лише сутність позначеного типу, яку бачить кабінет, лише до терміну команди і лише один раз (повтор тієї ж команди після
   перепідключення не відчинить удруге). Невідома дія — відмова.
 - «Імпульс» вимикача: увімкнути → почекати 1–30 с → вимкнути; вимкнення виконується і після помилки, і під час вимкнення
   інтеграції.
@@ -264,8 +265,9 @@ Sent:
 - a **heartbeat** every minute: Home Assistant and integration versions.
 
 Not sent: any other entity or attribute, history, Home Assistant cameras and images, locations, users, passwords and tokens
-of Home Assistant. ProstoCAM can change in your Home Assistant only what you chose yourself: the alarm panel to sync with
-the ProstoCAM arming (since 0.3, off by default) and the relays, locks, covers and buttons of the options (since 1.1).
+of Home Assistant. ProstoCAM can change in your Home Assistant only the alarm panel you chose yourself to sync with
+the ProstoCAM arming (since 0.3, off by default) and entities of the types ticked in the options (since 1.1): switches and
+locks are ticked by default, untick them in the options.
 
 ### ProstoCAM opens doors and gates through your relays (since 1.1)
 
@@ -275,7 +277,7 @@ Home Assistant: the command comes down the event channel the integration already
 
 - The options have new entity types: switches and relays, locks, covers (gates, garage doors), buttons and input booleans.
   Switches and locks are on by default (and are added to a saved choice on update).
-- Only an entity you chose is run, only before the command expires and only once (the same command after a reconnect does
+- Only an entity of a ticked type, listed in the web account, is run, only before the command expires and only once (the same command after a reconnect does
   not open twice). An unknown action is refused.
 - A pulse of a switch: on → wait 1–30 s → off; the off runs after an error and when the integration is unloaded too.
 - One line in the Home Assistant log per command; the last 20 commands are in diagnostics.
